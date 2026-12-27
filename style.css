@@ -5,7 +5,7 @@
 }
 
  body {
-    background-color: #080808;
+    background-color: black;
     color: #f5f5f5;
     font-family: Arial, Helvetica, sans-serif;
  }
@@ -81,34 +81,22 @@
  }
 
  .hero-content {
-    max-width: 700px;
- }
+    width: 100%;
+    max-width: 1000px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 25px;
+    object-fit: fill;
+}
 
- .hero-label {
-    color: #999;
-    font-size: 13px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    margin-bottom: 24px;
- }
-
- .hero-content h1 {
-    font-size: clamp(52px, 6vw, 88px);
-    line-height: 1;
-    letter-spacing: -5px;
-    font-weight: 700;
-    margin-bottom: 28px;
- }
-
- .hero-description {
-    color: #999;
-    font-size: 17px;
-    line-height: 1.8;
-    max-width: 480px;
-    margin-bottom: 36px;
-    margin-left: auto;
-    margin-right: auto;
- }
+.hero-content img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    display: block;
+    object-fit: fill;
+}
 
  .hero-button {
     display: inline-block;
@@ -128,24 +116,57 @@
 }
 
 .hero-animation {
-    width: 100%;
-    max-width: 1000px;
-    min-height: 300px;
+    width: 100vw;
+    max-width: none;
+    min-height: 350px;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 0;
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    left: 50%;
+    margin: 20px auto 0;
 }
 
 .hero-animation svg {
-    width: 100%;
-    height: auto;
-    overflow: visible;
+   flex: 1;
+   min-width: 0;
+   width: 100%;
+   height: auto;
+   overflow: visible;
+   display: block;
 }
 
 .hero-animation text {
-    fill: #f5f5f5;
-    font-size: 17px;
+    fill: #41dc8e;
+    font-size: 25px;
     font-family: arial, sans-serif;
     letter-spacing: 2px;
     opacity: 0.55;
+}
+
+.device {
+   width: 200px;
+   height: auto;
+   object-fit: contain;
+   flex-shrink: 0;
+}
+
+.center {
+   width: 400px;
+   height: auto;
+   object-fit: contain;
+   flex-shrink: 0;
+   margin-left: 0;
+}
+
+@media (max-width: 650px) {
+   .device {
+      width: 65px;
+   }
+   .hero-animation {
+      gap: 5px;
+   }
 }
