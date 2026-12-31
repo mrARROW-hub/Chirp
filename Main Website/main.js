@@ -1,3 +1,5 @@
+let receivedBinary = "";
+
 const synth = new Tone.Synth({
 
     oscillator: {
@@ -13,16 +15,16 @@ const synth = new Tone.Synth({
 
 synth.volume.value = 0;
 
-async function startAudio() {
-    await Tone.start();
-}
-
 function playBit(bit) {
     const frequency = bit === 0 ? 600:1000;
 
     console.log("TRANSMITTING", frequency, "Hz");
 
     synth.triggerAttackRelease(frequency, "0.08");
+}
+
+function playPreamble() {
+    synth.triggerAttackRelease(1400, "1.5");
 }
 
 function playBinary(binary) {
@@ -34,7 +36,7 @@ function playBinary(binary) {
 
         index++;
 
-        setTimeout( nextBit, 300);
+        setTimeout( nextBit, 600);
     }
 
     nextBit();
@@ -57,18 +59,19 @@ function transmitText(text) {
     console.log("Original Text:", text);
     console.log("Encoded Binary:", binary);
 
-    playBinary(binary);
+    console.log("PREAMBLE: TRANSMISSION STARTING..........")
+
+    playPreamble();
+
+    setTimeout(() => {
+        playBinary(binary)
+    }, 1600);
 }
 
 async function transmitTest() {
     await Tone.start();
 
-    console.log("audio context:", Tone.context.state);
-    console.log("audio destination:", Tone.getDestination().volume.value);
-    console.log("synth frequency:", synth.frequency.value);
-    console.log("synth volume:", synth.volume.value);
-
-    synth.triggerAttackRelease(1000, 2)
+    transmitText("Fjording It!!");
 }
 
 async function startReceiver() {
@@ -94,22 +97,26 @@ async function startReceiver() {
     const bufferLength = analyser.frequencyBinCount;
     const dataArray = new Float32Array(bufferLength);
 
-    let lastBit = null;
+    let bitDetected = false;
+
+    let preambleDetected = false;
+
+    let recieving = false;
+
+    let silenceTimer;
 
     function detectFrequency() {
         analyser.getFloatFrequencyData(dataArray);
 
         const bin600 = Math.round(600 * analyser.fftSize / audioContext.sampleRate);
         const bin1000 = Math.round(1000 * analyser.fftSize / audioContext.sampleRate);
-
-        console.log("600 Hz energy:", dataArray[bin600],
-            "1000 Hz energy:", dataArray[bin1000]
-        );
+        const bin1400 = Math.round(1400 * analyser.fftSize / audioContext.sampleRate);
 
         const energy600 = dataArray[bin600];
         const energy1000 = dataArray[bin1000];
+        const energy1400 = dataArray[bin1400];
 
-        console.log("600:", energy600, "| 1000:", energy1000);
+
 
         let detectedBit = null;
 
@@ -119,43 +126,74 @@ async function startReceiver() {
         else if(energy1000 > -60 && energy1000 > energy600) {
             detectedBit = 1
         }
+        if(energy1400 > -60 && !preambleDetected) {
+            console.log("PREAMBLE DETECTED");
+            preambleDetected = true;
+            recieving = true;
+            receivedBinary = "";
+        }
+        if(energy1400 <= -60) {
+            preambleDetected = false;
+        }
 
-        if(detectedBit !== null && detectedBit !== lastBit) {
-            console.log("DETECTED BIT:", detectedBit);
 
-            lastBit = detectedBit;
+        if(detectedBit !== null && !bitDetected && recieving) 
+            {
+
+                console.log("BIT:", detectedBit);
+
+            receivedBinary += detectedBit;
+            console.log("Recieved Bit:", detectedBit);
+            bitDetected = true;
         }
 
         if(detectedBit === null) {
-            lastBit = null
+            bitDetected = false
         }
 
-        console.log("CURRENT BIT:", detectedBit);
-
-        console.log("audio level", Math.max(...dataArray));
-
-        let maxIndex = 0;
-        let maxVolume = -Infinity;
-
-        for(let i = 0; i < bufferLength; i++) {
-        if(dataArray[i] > maxVolume) {
-            maxVolume = dataArray[i];
-            maxIndex = i;
-            }
+        if(detectedBit !== null) {
+            clearTimeout(silenceTimer);
+            silenceTimer = null;
+        } else if (receivedBinary.length > 0 && silenceTimer === null) {
+            silenceTimer = setTimeout(() => {
+                console.log("TRANSMISSION COMPLETE!!");
+                showReceivedBinary();
+                receivedBinary = "";
+                silenceTimer = null;
+            }, 1000);
         }
 
-        const frequency = maxIndex * audioContext.sampleRate / analyser.fftSize;
 
-        if(maxVolume < -60) {
-            console.log("No Sound Detected");
-            requestAnimationFrame(detectFrequency);
-            return;
-        }
-
-        console.log("frequency", Math.round(frequency), "Hz");
         requestAnimationFrame(detectFrequency);
     }
 
     detectFrequency();
 
+}
+
+function showReceivedBinary() {
+    console.log("Complete Binary:", receivedBinary);
+
+    const originalText = binaryToText(receivedBinary);
+
+    console.log("RECIEVED MESSEGE:", originalText);
+}
+
+function binaryToText(binary) {
+
+    if (binary.length % 8 !== 0) {
+        console.log("LOL INCOMPLETE BYTES RECIEVED");
+        return null;
+    }
+    let text = "";
+
+    for(let i = 0; i < binary.length; i += 8) {
+        const byte = binary.slice(i, i + 8);
+
+        const character = String.fromCharCode(
+            parseInt(byte, 2)
+        );
+        text += character;
+    }
+    return text;
 }
