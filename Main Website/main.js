@@ -87,6 +87,7 @@ async function startReceiver() {
 
 
     const audioContext = new AudioContext();
+    console.log("Initital Audio State:", audioContext.state);
     const source = audioContext.createMediaStreamSource(stream);
     const analyser = audioContext.createAnalyser();
 
@@ -99,6 +100,10 @@ async function startReceiver() {
 
     let bitDetected = false;
 
+    let stableFrames = 0;
+
+    let candidateBit = null;
+
     let preambleDetected = false;
 
     let recieving = false;
@@ -107,6 +112,9 @@ async function startReceiver() {
 
     function detectFrequency() {
         analyser.getFloatFrequencyData(dataArray);
+        if(audioContext.state !== "running") {
+            console.log("AUDIO CONTEXT:", audioContext.state);
+        }
 
         const bin600 = Math.round(600 * analyser.fftSize / audioContext.sampleRate);
         const bin1000 = Math.round(1000 * analyser.fftSize / audioContext.sampleRate);
@@ -115,6 +123,13 @@ async function startReceiver() {
         const energy600 = dataArray[bin600];
         const energy1000 = dataArray[bin1000];
         const energy1400 = dataArray[bin1400];
+
+        if(Math.random() < 0.02) {
+            console.log("energy600:", energy600,
+                "energy1000:", energy1000,
+                "energy1400:", energy1400
+            )
+        }
 
 
 
@@ -137,34 +152,50 @@ async function startReceiver() {
         }
 
 
-        if(detectedBit !== null && !bitDetected && recieving) 
-            {
+        if(detectedBit !== null && recieving) {
 
+            if(detectedBit === candidateBit) {
+                stableFrames++;
+            }
+            else {
+                candidateBit = detectedBit;
+                stableFrames = 1;
+            }
+            if(stableFrames >= 5 && !bitDetected) {
                 console.log("BIT:", detectedBit);
 
-            receivedBinary += detectedBit;
-            console.log("Recieved Bit:", detectedBit);
-            bitDetected = true;
+                receivedBinary += detectedBit;
+
+                console.log("RECIEVED BIT:", detectedBit);
+
+                bitDetected = true;
+            }
+            
+            
         }
 
         if(detectedBit === null) {
             bitDetected = false
+            stableFrames = 0;
+            candidateBit = null;
         }
 
         if(detectedBit !== null) {
             clearTimeout(silenceTimer);
             silenceTimer = null;
-        } else if (receivedBinary.length > 0 && silenceTimer === null) {
+        } else if (recieving && receivedBinary.length > 0 && silenceTimer === null) {
             silenceTimer = setTimeout(() => {
                 console.log("TRANSMISSION COMPLETE!!");
                 showReceivedBinary();
-                receivedBinary = "";
+                recieving = false;
                 silenceTimer = null;
-            }, 1000);
+            }, 5000);
         }
 
 
         requestAnimationFrame(detectFrequency);
+
+
     }
 
     detectFrequency();
